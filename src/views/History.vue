@@ -1,91 +1,110 @@
 <script setup>
+import { computed } from "vue";
 import { useRouter } from "vue-router";
 import { usePokemonStore } from "../store/pokemon.js";
 import { formatId } from "../services/pokeapi.js";
+import Navbar from "../components/Navbar.vue";
 
 const router = useRouter();
-const store  = usePokemonStore();
-const items  = store.historyOrdered;
+const store = usePokemonStore();
 
-const artUrl = (id) =>
-  `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`;
+const historyList = computed(() => store.historyOrdered.value ?? store.historyOrdered);
 
-const iconFor = (t) => (t === "catch" ? "/assets/pokecatch.png" : "/assets/pokesmall.png");
-const fmt = (ts) => new Date(ts).toLocaleString();
+function formatDate(ts) {
+  if (!ts) return "-";
+  return new Date(ts).toLocaleString("id-ID", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
-function goKeep() { router.push({ name: "Keep" }); }
-function clearAll() {
-  if (confirm("Bersihkan semua riwayat?")) store.clearHistory();
+function onClear() {
+  if (confirm("Hapus semua riwayat aktivitas?")) {
+    store.clearHistory();
+  }
 }
 </script>
 
 <template>
-  <main class="min-h-screen bg-[#E9EFFA] overflow-x-hidden">
-    <div class="mx-5 lg:mx-24 py-6">
-      <!-- Header -->
-      <header class="flex items-center justify-between">
-        <img src="/assets/pokemon-logo.png" class="h-8 cursor-pointer" @click="router.push({name:'Home'})" />
-        <div class="flex gap-3 items-center">
-          <button
-            class="bg-white/90 px-4 py-2 rounded-full shadow-chip ring-1 ring-black/5 flex items-center gap-2 transition-colors hover:bg-tab"
-            title="Lihat koleksi"
-            @click="goKeep"
-          >
-            <span class="text-sm text-slate-700">{{ store.caughtCount }} Catch</span>
-            <img src="/assets/pokecatch.png" class="w-5 h-5" />
-          </button>
+  <div class="min-h-screen pb-16">
+    <Navbar />
 
-          <div class="bg-white rounded-full p-1 shadow-chip ring-1 ring-black/5 flex gap-1">
-            <button class="px-4 py-2 rounded-full hover:bg-slate-100" @click="goKeep">Keep</button>
-            <button class="px-4 py-2 rounded-full bg-tab font-semibold">History</button>
+    <main class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mt-4">
+      
+      <!-- HEADER BANNER -->
+      <div class="glass-panel rounded-3xl p-6 sm:p-8 mb-8 border border-white/10 flex items-center justify-between gap-4">
+        <div>
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-purple-500/20 text-purple-400 border border-purple-500/30 text-xs font-bold mb-2">
+            <span>📜 AUDIT TRAIL LOG</span>
           </div>
+          <h1 class="font-display text-3xl font-black text-white">Activity History</h1>
+          <p class="text-xs text-slate-400 mt-1">Catatan setiap transaksi penangkapan, pelepasliaran, dan pertempuran Pokémon.</p>
         </div>
-      </header>
 
-      <div v-if="items.length === 0" class="text-center text-slate-500 mt-16">Riwayat kosong.</div>
-
-      <div v-else class="mt-8 space-y-4">
-        <div
-          v-for="(it, idx) in items"
-          :key="idx"
-          class="bg-white rounded-2xl ring-1 ring-black/5 shadow-card p-4 flex items-center gap-4"
+        <button 
+          v-if="historyList.length > 0"
+          @click="onClear"
+          class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 border border-white/10 text-xs font-bold transition"
         >
-          <!-- Gambar Pokémon -->
-          <img :src="it.image || artUrl(it.id)" :alt="it.name" class="h-14 w-14 object-contain select-none" />
+          Clear History
+        </button>
+      </div>
 
-          <div class="flex-1 min-w-0">
-            <!-- Nomor + Nama -->
-            <div class="flex items-center gap-2">
-              <span class="inline-block px-2 py-0.5 text-xs rounded bg-slate-100 text-slate-600 tracking-widest">
-                {{ formatId(it.id) }}
-              </span>
-              <div class="font-semibold capitalize truncate">{{ it.name }}</div>
-            </div>
+      <!-- EMPTY STATE -->
+      <div 
+        v-if="historyList.length === 0" 
+        class="glass-panel rounded-3xl p-12 text-center max-w-md mx-auto my-12"
+      >
+        <img src="/assets/pokecatch.png" class="w-16 h-16 mx-auto opacity-30 grayscale" alt="" />
+        <h3 class="mt-4 text-xl font-display font-bold text-white">No Activity Logged</h3>
+        <p class="mt-1 text-xs text-slate-400">Riwayat aktivitas kamu masih kosong.</p>
+      </div>
 
-            <!-- Deskripsi -->
-            <div class="text-sm text-slate-600 mt-0.5">
-              <template v-if="it.type==='catch'">
-                Caught<span v-if="it.nickname"> — “{{ it.nickname }}”</span>
-              </template>
-              <template v-else>
-                Released<span v-if="it.qty"> (x{{ it.qty }})</span>
-              </template>
-            </div>
-
-            <!-- Waktu -->
-            <div class="text-xs text-slate-400">{{ fmt(it.ts) }}</div>
+      <!-- TIMELINE LIST -->
+      <div v-else class="space-y-3 relative before:absolute before:inset-0 before:left-6 before:w-0.5 before:bg-white/10">
+        <div
+          v-for="(item, idx) in historyList"
+          :key="idx"
+          class="relative pl-12 glass-card rounded-2xl p-4 border border-white/10 flex items-center justify-between gap-4"
+        >
+          <!-- Timeline Dot Badge -->
+          <div 
+            class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full border-2 border-slate-950 flex items-center justify-center text-[10px]"
+            :class="item.type === 'catch' ? 'bg-emerald-500' : 'bg-rose-500'"
+          >
           </div>
 
-          <!-- Ikon peristiwa -->
-          <img :src="iconFor(it.type)" class="w-7 h-7 opacity-90" alt="" />
-        </div>
+          <div class="flex items-center gap-4 min-w-0">
+            <img :src="item.image" :alt="item.name" class="w-12 h-12 object-contain drop-shadow-md shrink-0" />
+            
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span 
+                  class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase"
+                  :class="item.type === 'catch' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'"
+                >
+                  {{ item.type }}
+                </span>
 
-        <div class="pt-2">
-          <button class="rounded-xl bg-white px-5 py-2 ring-1 ring-black/5 hover:bg-tab font-semibold" @click="clearAll">
-            Clear history
-          </button>
+                <h4 class="font-display font-bold text-white capitalize truncate">
+                  {{ item.name }}
+                </h4>
+              </div>
+
+              <p v-if="item.nickname" class="text-xs text-amber-400 mt-0.5 font-medium">
+                Nickname: "{{ item.nickname }}"
+              </p>
+            </div>
+          </div>
+
+          <span class="font-mono text-[11px] text-slate-400 shrink-0">
+            {{ formatDate(item.ts) }}
+          </span>
         </div>
       </div>
-    </div>
-  </main>
+
+    </main>
+  </div>
 </template>
